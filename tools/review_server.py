@@ -109,11 +109,20 @@ document.onkeydown=function(e){var t=e.target.tagName;if(t==='TEXTAREA'||t==='SE
 def scan(root):
     """見られる mp4 の一覧。送ってよいのはこの一覧にあるファイルだけ（道のりを URL から受け取らない）"""
     out = {}
+    by_real = {}
     for path in glob.glob(os.path.join(glob.escape(root), "*", "edit", "v*", "*_light.mp4")):
         st = os.stat(path)
         if time.time() - st.st_mtime < WRITING_SEC:
             continue
         rel = os.path.relpath(path, root).split(os.sep)
+        # 名前を変えた案件フォルダは、前の名前（隠したリンク）からも同じ mp4 に届く。同じ実体は 1行にして、リンクでない方の名前で出す（2026-12-28）
+        real = os.path.realpath(path)
+        linked = os.path.islink(os.path.join(root, rel[0]))
+        if real in by_real:
+            if linked or not by_real[real][1]:
+                continue
+            out.pop(by_real[real][0], None)
+        by_real[real] = (hashlib.sha1(path.encode()).hexdigest()[:16], linked)
         out[hashlib.sha1(path.encode()).hexdigest()[:16]] = {
             "path": path, "mtime": st.st_mtime, "bytes": st.st_size,
             "label": f"{rel[0]} ／ {os.path.basename(path)[:-len('_light.mp4')]}",
